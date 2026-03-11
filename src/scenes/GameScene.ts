@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { Player, MAX_LIVES } from '../entities/Player';
 import { Enemy } from '../entities/Enemy';
+import { Bagel, ChoppedCheese, Collectible } from '../entities/Collectible';
+import { FloatingText } from '../ui/FloatingText';
 
 // ─── Level layout helpers ─────────────────────────────────────────────────────
 
@@ -52,6 +54,12 @@ export class GameScene extends Phaser.Scene {
   private player!:   Player;
   private enemies!:  Phaser.GameObjects.Group;
   private platforms!: Phaser.Physics.Arcade.StaticGroup;
+  private collectibles!: Phaser.Physics.Arcade.Group;
+  private floatingTexts: FloatingText[] = [];
+
+  // Score tracking
+  private score = 0;
+  private scoreText!: Phaser.GameObjects.Text;
 
   // HUD
   private heartImages: Phaser.GameObjects.Image[] = [];
@@ -78,6 +86,10 @@ export class GameScene extends Phaser.Scene {
     this.enemies = this.add.group();
     this.spawnEnemies();
 
+    // Collectibles
+    this.collectibles = this.physics.add.group();
+    this.spawnCollectibles();
+
     // Player
     this.player = new Player(this, 120, 530);
     this.player.onLivesChanged = (lives) => this.updateHUD(lives);
@@ -93,6 +105,18 @@ export class GameScene extends Phaser.Scene {
       this.enemies,
       (_p, enemy) => {
         this.player.takeDamage((enemy as Enemy).x);
+      },
+      undefined,
+      this,
+    );
+
+    // Player ↔ collectible overlap → collect
+    this.physics.add.overlap(
+      this.player,
+      this.collectibles,
+      (_p, collectible) => {
+        const c = collectible as Collectible;
+        this.collectItem(c);
       },
       undefined,
       this,
@@ -124,6 +148,18 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(delta);
     this.enemies.getChildren().forEach((e) => (e as Enemy).update());
+    this.collectibles.getChildren().forEach((c) => {
+      const collectible = c as Collectible;
+      if (collectible && collectible.update) {
+        collectible.update();
+      }
+    });
+
+    // Update floating texts
+    this.floatingTexts = this.floatingTexts.filter((ft) => {
+      ft.update(delta);
+      return ft.isAlive();
+    });
   }
 
   // ─── Level building ──────────────────────────────────────────────────────────
@@ -156,9 +192,71 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  // ─── Collectible spawning ──────────────────────────────────────────────────────
+
+  private spawnCollectibles(): void {
+    // Bagels (common, scattered across level)
+    const bagelPositions = [
+      { x: 120,  y: 500 },  // Near start
+      { x: 250,  y: 420 },  // Lower-middle platform
+      { x: 420,  y: 350 },  // Middle area
+      { x: 600,  y: 280 },  // Lower-right platform
+      { x: 450,  y: 200 },  // Upper-middle platform
+      { x: 700,  y: 150 },  // Near wall
+    ];
+
+    for (const pos of bagelPositions) {
+      const bagel = new Bagel(this, pos.x, pos.y);
+      this.collectibles.add(bagel);
+    }
+
+    // Chopped cheese (rare, roughly 1 per screen area)
+    const cheesePositions = [
+      { x: 150,  y: 350 },  // Left side
+      { x: 400,  y: 280 },  // Middle
+      { x: 680,  y: 200 },  // Right side
+    ];
+
+    for (const pos of cheesePositions) {
+      const cheese = new ChoppedCheese(this, pos.x, pos.y);
+      this.collectibles.add(cheese);
+    }
+  }
+
+  // ─── Collectible handling ──────────────────────────────────────────────────────
+
+  private collectItem(collectible: Collectible): void {
+    const points = collectible.points;
+    const x = collectible.x;
+    const y = collectible.y;
+
+    // Add to score
+    this.score += points;
+    this.updateScoreDisplay();
+
+    // Show floating text popup
+    const floatingText = new FloatingText(this, x, y, `+${points}`);
+    this.floatingTexts.push(floatingText);
+
+    // Destroy collectible
+    collectible.collect();
+  }
+
+  private updateScoreDisplay(): void {
+    this.scoreText.setText(`Score: ${this.score}`);
+  }
+
   // ─── HUD ─────────────────────────────────────────────────────────────────────
 
   private createHUD(): void {
+    // Score display
+    this.scoreText = this.add.text(this.scale.width - 10, 10, `Score: ${this.score}`, {
+      fontSize: '14px',
+      color: '#ffff00',
+      fontStyle: 'bold',
+    }).setScrollFactor(0).setDepth(100).setOrigin(1, 0);
+
+    // Lives display
     this.add.text(10, 10, 'Lives', {
       fontSize: '14px',
       color: '#ffffff',
