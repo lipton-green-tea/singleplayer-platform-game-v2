@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { Player, MAX_LIVES } from '../entities/Player';
 import { Enemy } from '../entities/Enemy';
+import { Collectible } from '../entities/Collectible';
+import { AudioManager } from '../audio/AudioManager';
 
 // ─── Level layout helpers ─────────────────────────────────────────────────────
 
@@ -51,7 +53,9 @@ const ENEMIES: EnemyDef[] = [
 export class GameScene extends Phaser.Scene {
   private player!:   Player;
   private enemies!:  Phaser.GameObjects.Group;
+  private collectibles!: Phaser.GameObjects.Group;
   private platforms!: Phaser.Physics.Arcade.StaticGroup;
+  private audioManager!: AudioManager;
 
   // HUD
   private heartImages: Phaser.GameObjects.Image[] = [];
@@ -59,12 +63,21 @@ export class GameScene extends Phaser.Scene {
   private isGameOver = false;
   private keyR!: Phaser.Input.Keyboard.Key;
 
+  // Camera follow
+  private cameraLeadX = 0;
+  private cameraLeadY = 0;
+  private cameraFollowSpeed = 0.1;
+
   constructor() {
     super({ key: 'GameScene' });
   }
 
   create(): void {
     this.isGameOver = false;
+
+    // Get audio manager and sounds from registry
+    this.audioManager = this.registry.get('audioManager');
+    const audioSounds = this.registry.get('audioSounds');
 
     // Background gradient
     this.cameras.main.setBackgroundColor('#1a1a2e');
@@ -78,8 +91,12 @@ export class GameScene extends Phaser.Scene {
     this.enemies = this.add.group();
     this.spawnEnemies();
 
+    // Collectibles
+    this.collectibles = this.add.group();
+    this.spawnCollectibles();
+
     // Player
-    this.player = new Player(this, 120, 530);
+    this.player = new Player(this, 120, 530, this.audioManager, audioSounds);
     this.player.onLivesChanged = (lives) => this.updateHUD(lives);
     this.player.onDeath        = ()      => this.triggerGameOver();
 
@@ -93,16 +110,35 @@ export class GameScene extends Phaser.Scene {
       this.enemies,
       (_p, enemy) => {
         this.player.takeDamage((enemy as Enemy).x);
+        this.audioManager.playSFX(audioSounds.hit, 0.6);
       },
       undefined,
       this,
     );
+
+    // Player ↔ collectible overlap → pickup
+    this.physics.add.overlap(
+      this.player,
+      this.collectibles,
+      (_p, collectible) => {
+        (collectible as Collectible).collect(this.audioManager, audioSounds);
+      },
+      undefined,
+      this,
+    );
+
+    // Setup camera follow with lead
+    this.cameras.main.startFollow(this.player);
+    this.cameras.main.setBounds(0, 0, 800, 600);
 
     // HUD (rendered above game objects)
     this.createHUD();
 
     // Game-over overlay (hidden until needed)
     this.createGameOverOverlay();
+
+    // Start background music
+    this.audioManager.playMusic(audioSounds.bgm, 0.3);
 
     // Restart key
     this.keyR = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.R);
@@ -124,6 +160,38 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(delta);
     this.enemies.getChildren().forEach((e) => (e as Enemy).update());
+    this.collectibles.getChildren().forEach((c) => (c as Collectible).update(_time, delta));
+
+    // Update camera follow with lead based on player velocity
+    this.updateCameraFollow();
+  }
+
+  /**
+   * Update camera follow with lead in direction of movement.
+   */
+  private updateCameraFollow(): void {
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    const playerVelX = playerBody.velocity.x;
+
+    // Lead amount: follow player's horizontal velocity to lead ahead
+    const leadDistance = 80;
+    const targetLeadX = (playerVelX > 20) ? leadDistance : (playerVelX < -20) ? -leadDistance : 0;
+
+    // Smoothly interpolate camera lead
+    this.cameraLeadX += (targetLeadX - this.cameraLeadX) * this.cameraFollowSpeed;
+
+    // Apply lead to camera
+    const camera = this.cameras.main;
+    const targetX = this.player.x + this.cameraLeadX;
+
+    // Clamp camera to world bounds
+    const clampedX = Phaser.Math.Clamp(
+      targetX - camera.width / 2,
+      0,
+      800 - camera.width,
+    );
+
+    camera.setScroll(clampedX, 0);
   }
 
   // ─── Level building ──────────────────────────────────────────────────────────
@@ -153,6 +221,25 @@ export class GameScene extends Phaser.Scene {
     for (const def of ENEMIES) {
       const e = new Enemy(this, def.x, def.y, def.left, def.right);
       this.enemies.add(e);
+    }
+  }
+
+  // ─── Collectible spawning ─────────────────────────────────────────────────────
+
+  private spawnCollectibles(): void {
+    // Place collectibles on platforms throughout the level
+    const positions = [
+      { x: 150, y: 420 },   // Lower-left platform
+      { x: 400, y: 348 },   // Lower-middle platform
+      { x: 650, y: 276 },   // Lower-right platform
+      { x: 150, y: 200 },   // Upper-left platform
+      { x: 400, y: 120 },   // Upper-middle platform
+      { x: 620, y: 120 },   // Upper-right platform
+    ];
+
+    for (const pos of positions) {
+      const c = new Collectible(this, pos.x, pos.y);
+      this.collectibles.add(c);
     }
   }
 
@@ -210,6 +297,11 @@ export class GameScene extends Phaser.Scene {
     this.player.setActive(false);
     this.player.setVisible(false);
     this.gameOverGroup.setVisible(true);
+
+    // Stop background music and play game over sound
+    const audioSounds = this.registry.get('audioSounds');
+    this.audioManager.stopMusic(500);
+    this.audioManager.playSFX(audioSounds.gameover, 0.8);
 
     // Stop all enemies
     this.enemies.getChildren().forEach((e) => {
