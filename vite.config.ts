@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: './',
+  base: '/singleplayer-platform-game-v2/',
   build: {
     outDir: 'dist',
   },
