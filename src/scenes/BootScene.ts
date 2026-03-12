@@ -20,6 +20,8 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     this.createPlayerTextures();
     this.createEnemyTextures();
+    this.createBankerTextures();
+    this.createCopTextures();
     this.createEnvironmentTextures();
     this.createAnimations();
     this.scene.start('GameScene');
@@ -149,6 +151,107 @@ export class BootScene extends Phaser.Scene {
     tex.add(1, 0, EW,   0, EW, EH);
   }
 
+  // ─── Banker textures ───────────────────────────────────────────────────────
+
+  private createBankerTextures(): void {
+    const BW = 28, BH = 28;
+    const g = this.make.graphics({ add: false });
+
+    const drawBanker = (ox: number, legOffset: number) => {
+      // Body (blue suit)
+      g.fillStyle(0x1a3a66);
+      g.fillRect(ox, legOffset, BW, BH - legOffset);
+
+      // Lighter torso
+      g.fillStyle(0x2a5aaa);
+      g.fillRect(ox + 2, legOffset + 2, BW - 4, 12);
+
+      // Head (skin tone)
+      g.fillStyle(0xddaa99);
+      g.fillRect(ox + 6, legOffset - 6, 16, 8);
+
+      // Hair (dark)
+      g.fillStyle(0x333333);
+      g.fillRect(ox + 5, legOffset - 8, 18, 4);
+
+      // Eyes (black)
+      g.fillStyle(0x000000);
+      g.fillRect(ox + 9, legOffset - 4, 3, 3);
+      g.fillRect(ox + 16, legOffset - 4, 3, 3);
+
+      // Briefcase (dark brown, right side)
+      g.fillStyle(0x664422);
+      g.fillRect(ox + BW - 8, legOffset + 4, 7, 8);
+      // Briefcase handle
+      g.fillStyle(0x552211);
+      g.fillRect(ox + BW - 6, legOffset + 2, 3, 3);
+    };
+
+    // Frame 0 – walk A: normal stance
+    drawBanker(0, 2);
+    // Frame 1 – walk B: slight bob
+    drawBanker(BW, 0);
+
+    g.generateTexture('banker-sheet', BW * 2, BH + 2);
+    g.destroy();
+
+    const tex = this.textures.get('banker-sheet');
+    tex.add(0, 0, 0,   0, BW, BH);
+    tex.add(1, 0, BW,  0, BW, BH);
+  }
+
+  // ─── Cop textures ──────────────────────────────────────────────────────────
+
+  private createCopTextures(): void {
+    const CW = 28, CH = 28;
+    const g = this.make.graphics({ add: false });
+
+    const drawCop = (ox: number, legOffset: number) => {
+      // Body (dark uniform)
+      g.fillStyle(0x333355);
+      g.fillRect(ox, legOffset, CW, CH - legOffset);
+
+      // Badge (yellow)
+      g.fillStyle(0xffdd00);
+      g.fillRect(ox + 10, legOffset + 3, 8, 8);
+
+      // Head (skin tone)
+      g.fillStyle(0xddaa99);
+      g.fillRect(ox + 6, legOffset - 6, 16, 8);
+
+      // Cop hat (dark, flat top)
+      g.fillStyle(0x1a1a2e);
+      g.fillRect(ox + 5, legOffset - 9, 18, 4);
+      g.fillRect(ox + 4, legOffset - 8, 20, 2);
+
+      // Eyes (alert white)
+      g.fillStyle(0xffffff);
+      g.fillRect(ox + 9, legOffset - 4, 3, 3);
+      g.fillRect(ox + 16, legOffset - 4, 3, 3);
+
+      // Pupils (black, looking aggressive)
+      g.fillStyle(0x000000);
+      g.fillRect(ox + 10, legOffset - 3, 2, 2);
+      g.fillRect(ox + 17, legOffset - 3, 2, 2);
+
+      // Angry mouth
+      g.fillStyle(0x000000);
+      g.fillRect(ox + 8, legOffset + 16, 12, 2);
+    };
+
+    // Frame 0 – walk A: normal stance
+    drawCop(0, 2);
+    // Frame 1 – walk B: slight bob
+    drawCop(CW, 0);
+
+    g.generateTexture('cop-sheet', CW * 2, CH + 2);
+    g.destroy();
+
+    const tex = this.textures.get('cop-sheet');
+    tex.add(0, 0, 0,  0, CW, CH);
+    tex.add(1, 0, CW, 0, CW, CH);
+  }
+
   // ─── Environment textures ─────────────────────────────────────────────────
 
   private createEnvironmentTextures(): void {
@@ -233,11 +336,27 @@ export class BootScene extends Phaser.Scene {
       repeat: -1,
     });
 
-    // Enemy
+    // Enemy (generic)
     this.anims.create({
       key: 'enemy-walk',
       frames: this.anims.generateFrameNumbers('enemy-sheet', { start: 0, end: 1 }),
       frameRate: 6,
+      repeat: -1,
+    });
+
+    // Banker
+    this.anims.create({
+      key: 'banker-walk',
+      frames: this.anims.generateFrameNumbers('banker-sheet', { start: 0, end: 1 }),
+      frameRate: 5,
+      repeat: -1,
+    });
+
+    // Cop
+    this.anims.create({
+      key: 'cop-walk',
+      frames: this.anims.generateFrameNumbers('cop-sheet', { start: 0, end: 1 }),
+      frameRate: 8,
       repeat: -1,
     });
   }
