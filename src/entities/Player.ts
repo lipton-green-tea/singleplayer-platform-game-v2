@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { AudioManager } from '../audio/AudioManager';
 
 // ─── Tuning constants ─────────────────────────────────────────────────────────
 
@@ -50,6 +51,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpHeld     = false;
   private coyoteTimer  = 0;
   private bufferTimer  = 0;
+  private lastJumpTime = 0;  // prevent jump sound spam
 
   // Previous-frame ground flag (for edge detection)
   private wasGrounded  = false;
@@ -67,6 +69,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private flashTimer   = 0;
   private currentAnim: AnimKey = 'idle';
 
+  // Audio
+  private audioManager: AudioManager | null = null;
+  private audioSounds: any = null;
+
   // Input
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keyA!: Phaser.Input.Keyboard.Key;
@@ -78,10 +84,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   onLivesChanged?: (lives: number) => void;
   onDeath?: () => void;
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
+  constructor(scene: Phaser.Scene, x: number, y: number, audioManager?: AudioManager, audioSounds?: any) {
     super(scene, x, y, 'player-sheet', 0);
     scene.add.existing(this);
     scene.physics.add.existing(this);
+
+    this.audioManager = audioManager || null;
+    this.audioSounds = audioSounds || null;
 
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setCollideWorldBounds(true);
@@ -201,6 +210,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     body.setVelocityY(vel);
     this.jumpsLeft   = Math.max(0, this.jumpsLeft - 1);
     this.bufferTimer = 0;
+
+    // Play jump sound (prevent spam by checking time since last jump)
+    const now = this.scene.time.now;
+    if (now - this.lastJumpTime > 100 && this.audioManager && this.audioSounds?.jump) {
+      this.audioManager.playSFX(this.audioSounds.jump, 0.5);
+      this.lastJumpTime = now;
+    }
   }
 
   private doWallJump(body: Phaser.Physics.Arcade.Body): void {
@@ -355,8 +371,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.play('hurt', true);
     this.currentAnim = 'idle';   // reset so next state triggers properly
 
-    // Damage shake
-    this.scene.cameras.main.shake(180, 0.008);
+    // Enhanced damage shake with multiple pulses
+    const camera = this.scene.cameras.main;
+    const shakeDuration = 200;
+    const shakeIntensity = 0.012;
+
+    // Initial strong shake
+    camera.shake(shakeDuration, shakeIntensity);
+
+    // Secondary lighter shake for juice
+    this.scene.time.delayedCall(100, () => {
+      camera.shake(100, shakeIntensity * 0.5);
+    });
 
     if (this._lives <= 0) {
       this.onDeath?.();

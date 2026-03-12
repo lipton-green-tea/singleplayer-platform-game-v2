@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { SoundSynthesis } from '../audio/SoundSynthesis';
+import { AudioManager } from '../audio/AudioManager';
 
 /** Multiply each RGB channel of an integer color by `factor` (0–1). */
 function darkenColor(color: number, factor: number): number {
@@ -9,8 +11,8 @@ function darkenColor(color: number, factor: number): number {
 }
 
 /**
- * BootScene: generates all placeholder textures and defines animations,
- * then hands off to GameScene.
+ * BootScene: generates all placeholder textures, defines animations,
+ * and initializes audio. Then hands off to GameScene.
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -22,14 +24,36 @@ export class BootScene extends Phaser.Scene {
     this.createEnemyTextures();
     this.createEnvironmentTextures();
     this.createAnimations();
+    this.initializeAudio();
     this.scene.start('GameScene');
+  }
+
+  /**
+   * Initialize audio: synthesize SFX and background music.
+   */
+  private initializeAudio(): void {
+    const synth = new SoundSynthesis();
+    const audioManager = new AudioManager(this);
+
+    // Generate and store audio buffers for use by the audio manager
+    const sounds = {
+      jump: synth.generateJumpSound(),
+      pickup: synth.generatePickupSound(),
+      hit: synth.generateHitSound(),
+      gameover: synth.generateGameOverSound(),
+      bgm: synth.generateBackgroundMusic(),
+    };
+
+    // Store audio manager with pre-generated sounds in registry
+    this.registry.set('audioManager', audioManager);
+    this.registry.set('audioSounds', sounds);
   }
 
   // ─── Player textures ──────────────────────────────────────────────────────
 
   private createPlayerTextures(): void {
     const W = 24, H = 32;
-    const g = this.make.graphics({ add: false });
+    const g = this.make.graphics({ x: 0, y: 0 });
 
     // Helper: draw a basic humanoid rectangle with eyes + hat line
     const drawPlayer = (
@@ -97,7 +121,7 @@ export class BootScene extends Phaser.Scene {
 
   private createEnemyTextures(): void {
     const EW = 28, EH = 28;
-    const g = this.make.graphics({ add: false });
+    const g = this.make.graphics({ x: 0, y: 0 });
 
     const drawEnemy = (ox: number, legOffset: number) => {
       // Body
@@ -152,7 +176,7 @@ export class BootScene extends Phaser.Scene {
   // ─── Environment textures ─────────────────────────────────────────────────
 
   private createEnvironmentTextures(): void {
-    const g = this.make.graphics({ add: false });
+    const g = this.make.graphics({ x: 0, y: 0 });
 
     // Platform tile (16×16 tiling surface)
     g.fillStyle(0x555577);
