@@ -29,7 +29,7 @@ export class BootScene extends Phaser.Scene {
 
   private createPlayerTextures(): void {
     const W = 24, H = 32;
-    const g = this.make.graphics({ add: false });
+    const g = this.make.graphics({ add: false } as any);
 
     // Helper: draw a basic humanoid rectangle with eyes + hat line
     const drawPlayer = (
@@ -97,7 +97,7 @@ export class BootScene extends Phaser.Scene {
 
   private createEnemyTextures(): void {
     const EW = 28, EH = 28;
-    const g = this.make.graphics({ add: false });
+    const g = this.make.graphics({ add: false } as any);
 
     const drawEnemy = (ox: number, legOffset: number) => {
       // Body
@@ -152,7 +152,7 @@ export class BootScene extends Phaser.Scene {
   // ─── Environment textures ─────────────────────────────────────────────────
 
   private createEnvironmentTextures(): void {
-    const g = this.make.graphics({ add: false });
+    const g = this.make.graphics({ add: false } as any);
 
     // Platform tile (16×16 tiling surface)
     g.fillStyle(0x555577);
