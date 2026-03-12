@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { Player, MAX_LIVES } from '../entities/Player';
 import { Enemy } from '../entities/Enemy';
+import { InvestmentBanker } from '../entities/InvestmentBanker';
+import { AngryCop } from '../entities/AngryCop';
 
 // ─── Level layout helpers ─────────────────────────────────────────────────────
 
@@ -35,15 +37,16 @@ const PLATFORMS: PlatformDef[] = [
 interface EnemyDef {
   x: number; y: number;
   left: number; right: number;
+  type: 'banker' | 'cop';
 }
 
 const ENEMIES: EnemyDef[] = [
-  // Ground patrol
-  { x: 350, y: 536, left: 120, right: 650 },
-  // On lower-middle platform (y=388 → feet at 388-28=360)
-  { x: 380, y: 356, left: 300, right: 490 },
-  // On lower-right platform  (y=316 → feet at 316-28=288)
-  { x: 620, y: 284, left: 560, right: 730 },
+  // Ground patrol - banker
+  { x: 350, y: 536, left: 120, right: 650, type: 'banker' },
+  // On lower-middle platform - cop
+  { x: 380, y: 356, left: 300, right: 490, type: 'cop' },
+  // On lower-right platform - banker
+  { x: 620, y: 284, left: 560, right: 730, type: 'banker' },
 ];
 
 // ─── Scene ───────────────────────────────────────────────────────────────────
@@ -74,14 +77,14 @@ export class GameScene extends Phaser.Scene {
     this.platforms = this.physics.add.staticGroup();
     this.buildLevel();
 
-    // Enemies
-    this.enemies = this.add.group();
-    this.spawnEnemies();
-
-    // Player
+    // Player (must be created before enemies for cop AI to reference)
     this.player = new Player(this, 120, 530);
     this.player.onLivesChanged = (lives) => this.updateHUD(lives);
     this.player.onDeath        = ()      => this.triggerGameOver();
+
+    // Enemies
+    this.enemies = this.add.group();
+    this.spawnEnemies();
 
     // Colliders
     this.physics.add.collider(this.player,  this.platforms);
@@ -151,7 +154,12 @@ export class GameScene extends Phaser.Scene {
 
   private spawnEnemies(): void {
     for (const def of ENEMIES) {
-      const e = new Enemy(this, def.x, def.y, def.left, def.right);
+      let e: Enemy;
+      if (def.type === 'banker') {
+        e = new InvestmentBanker(this, def.x, def.y, def.left, def.right);
+      } else {
+        e = new AngryCop(this, def.x, def.y, def.left, def.right, this.player);
+      }
       this.enemies.add(e);
     }
   }
