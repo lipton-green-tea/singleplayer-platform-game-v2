@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
+import { MenuScene } from './scenes/MenuScene';
 import { GameScene } from './scenes/GameScene';
+import { GameOverScene } from './scenes/GameOverScene';
 
 new Phaser.Game({
   type:   Phaser.AUTO,
@@ -14,7 +16,7 @@ new Phaser.Game({
       debug:   false,
     },
   },
-  scene:  [BootScene, GameScene],
+  scene:  [BootScene, MenuScene, GameScene, GameOverScene],
   scale: {
     mode:       Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,

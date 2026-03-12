@@ -21,8 +21,9 @@ export class BootScene extends Phaser.Scene {
     this.createPlayerTextures();
     this.createEnemyTextures();
     this.createEnvironmentTextures();
+    this.createUITextures();
     this.createAnimations();
-    this.scene.start('GameScene');
+    this.scene.start('MenuScene');
   }
 
   // ─── Player textures ──────────────────────────────────────────────────────
@@ -172,18 +173,22 @@ export class BootScene extends Phaser.Scene {
     g.fillStyle(0x443311);
     g.fillRect(0, 12, 16, 4);  // darker dirt bottom
     g.generateTexture('ground-tile', 16, 16);
-    g.clear();
+    g.destroy();
+  }
 
-    // Heart for HUD (16×16)
-    g.fillStyle(0xff2244);
-    g.fillRect(2, 5, 5, 9);
-    g.fillRect(9, 5, 5, 9);
-    g.fillRect(0, 3, 4, 5);
-    g.fillRect(12, 3, 4, 5);
-    g.fillRect(4, 1, 8, 4);
-    g.fillRect(5, 12, 6, 3);
-    g.fillRect(6, 14, 4, 2);
-    g.generateTexture('heart', 16, 16);
+  // ─── UI textures ──────────────────────────────────────────────────────────
+
+  private createUITextures(): void {
+    const g = this.make.graphics({ add: false });
+
+    // Skate icon for lives (16×16)
+    // Simple skateboard shape: horizontal deck with wheels
+    g.fillStyle(0xff6644);
+    g.fillRect(2, 5, 12, 4);   // deck
+    g.fillStyle(0x333333);
+    g.fillRect(3, 3, 2, 2);    // front wheel
+    g.fillRect(11, 3, 2, 2);   // back wheel
+    g.generateTexture('skate', 16, 16);
     g.destroy();
   }
 
