@@ -54,10 +54,10 @@ export class GameScene extends Phaser.Scene {
   private platforms!: Phaser.Physics.Arcade.StaticGroup;
 
   // HUD
-  private heartImages: Phaser.GameObjects.Image[] = [];
-  private gameOverGroup!: Phaser.GameObjects.Group;
+  private skateIcons: Phaser.GameObjects.Image[] = [];
+  private scoreText!: Phaser.GameObjects.Text;
+  private score: number = 0;
   private isGameOver = false;
-  private keyR!: Phaser.Input.Keyboard.Key;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -65,6 +65,7 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.isGameOver = false;
+    this.score = 0;
 
     // Background gradient
     this.cameras.main.setBackgroundColor('#1a1a2e');
@@ -101,29 +102,25 @@ export class GameScene extends Phaser.Scene {
     // HUD (rendered above game objects)
     this.createHUD();
 
-    // Game-over overlay (hidden until needed)
-    this.createGameOverOverlay();
-
-    // Restart key
-    this.keyR = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.R);
-
     // Controls hint
     this.add.text(8, this.scale.height - 22,
-      '← → / A D  move   |   ↑ / W / Space  jump (hold = higher, tap twice = double jump)   |   R  restart',
+      '← → / A D  move   |   ↑ / W / Space  jump (hold = higher, tap twice = double jump)',
       { fontSize: '11px', color: '#aaaaaa' },
     ).setScrollFactor(0).setDepth(100);
   }
 
   update(_time: number, delta: number): void {
     if (this.isGameOver) {
-      if (Phaser.Input.Keyboard.JustDown(this.keyR)) {
-        this.scene.restart();
-      }
       return;
     }
 
     this.player.update(delta);
     this.enemies.getChildren().forEach((e) => (e as Enemy).update());
+  }
+
+  addScore(points: number): void {
+    this.score += points;
+    this.scoreText.setText(`Score: ${this.score}`);
   }
 
   // ─── Level building ──────────────────────────────────────────────────────────
@@ -159,63 +156,56 @@ export class GameScene extends Phaser.Scene {
   // ─── HUD ─────────────────────────────────────────────────────────────────────
 
   private createHUD(): void {
-    this.add.text(10, 10, 'Lives', {
+    // Score (top left)
+    this.scoreText = this.add.text(10, 10, `Score: ${this.score}`, {
+      fontSize: '18px',
+      color: '#ffff00',
+      fontStyle: 'bold',
+    })
+      .setScrollFactor(0)
+      .setDepth(100);
+
+    // Lives label (top right)
+    this.add.text(this.scale.width - 150, 10, 'Lives:', {
       fontSize: '14px',
       color: '#ffffff',
-    }).setScrollFactor(0).setDepth(100);
+    })
+      .setScrollFactor(0)
+      .setDepth(100);
 
-    this.heartImages = [];
+    // Skate icons for lives (top right, below label)
+    this.skateIcons = [];
     for (let i = 0; i < MAX_LIVES; i++) {
-      const img = this.add.image(76 + i * 22, 18, 'heart')
+      const img = this.add.image(this.scale.width - 140 + i * 25, 35, 'skate')
         .setScrollFactor(0)
         .setDepth(100);
-      this.heartImages.push(img);
+      this.skateIcons.push(img);
     }
   }
 
   private updateHUD(lives: number): void {
-    for (let i = 0; i < this.heartImages.length; i++) {
-      this.heartImages[i].setVisible(i < lives);
+    for (let i = 0; i < this.skateIcons.length; i++) {
+      this.skateIcons[i].setVisible(i < lives);
     }
   }
 
-  // ─── Game over overlay ────────────────────────────────────────────────────────
-
-  private createGameOverOverlay(): void {
-    this.gameOverGroup = this.add.group();
-
-    const cx = this.scale.width  / 2;
-    const cy = this.scale.height / 2;
-
-    const bg = this.add.rectangle(cx, cy, 360, 180, 0x000000, 0.75)
-      .setScrollFactor(0).setDepth(200);
-
-    const title = this.add.text(cx, cy - 40, 'GAME OVER', {
-      fontSize: '40px',
-      color: '#ff4444',
-      fontStyle: 'bold',
-    }).setOrigin(0.5).setScrollFactor(0).setDepth(201);
-
-    const sub = this.add.text(cx, cy + 20, 'Press  R  to restart', {
-      fontSize: '20px',
-      color: '#ffffff',
-    }).setOrigin(0.5).setScrollFactor(0).setDepth(201);
-
-    this.gameOverGroup.addMultiple([bg, title, sub]);
-    this.gameOverGroup.setVisible(false);
-  }
+  // ─── Game over ────────────────────────────────────────────────────────────
 
   private triggerGameOver(): void {
     this.isGameOver = true;
     this.player.setActive(false);
     this.player.setVisible(false);
-    this.gameOverGroup.setVisible(true);
 
     // Stop all enemies
     this.enemies.getChildren().forEach((e) => {
       const body = (e as Enemy).body as Phaser.Physics.Arcade.Body;
       body.setVelocity(0, 0);
       body.setAllowGravity(false);
+    });
+
+    // Transition to GameOverScene with score
+    this.time.delayedCall(500, () => {
+      this.scene.start('GameOverScene', { score: this.score });
     });
   }
 
